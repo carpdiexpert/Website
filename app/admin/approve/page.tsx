@@ -341,7 +341,7 @@ export default function ApprovePDIsPage() {
             mainPages.forEach((page) => mergedPdf.addPage(page));
 
             const disclaimerBytes = await loadDisclaimerBytes();
-            const disclaimerPdf = await PDFDocument.load(disclaimerBytes);
+            const disclaimerPdf = await PDFDocument.load(disclaimerBytes, { ignoreEncryption: true });
             const disclaimerPages = await mergedPdf.copyPages(
                 disclaimerPdf,
                 disclaimerPdf.getPageIndices()
@@ -461,7 +461,7 @@ export default function ApprovePDIsPage() {
             const reportPages = await mergedPdf.copyPages(reportPdf, reportPdf.getPageIndices());
             reportPages.forEach((page) => mergedPdf.addPage(page));
 
-            const disclaimerPdf = await PDFDocument.load(await loadDisclaimerBytes());
+            const disclaimerPdf = await PDFDocument.load(await loadDisclaimerBytes(), { ignoreEncryption: true });
             const disclaimerPages = await mergedPdf.copyPages(disclaimerPdf, disclaimerPdf.getPageIndices());
             disclaimerPages.forEach((page) => mergedPdf.addPage(page));
 
@@ -500,14 +500,14 @@ export default function ApprovePDIsPage() {
 
         if (photoFile) {
             const photoBytes = await photoFile.arrayBuffer();
-            const photoPdf = await PDFDocument.load(photoBytes);
+            const photoPdf = await PDFDocument.load(photoBytes, { ignoreEncryption: true });
             const photoPages = await mergedPdf.copyPages(photoPdf, photoPdf.getPageIndices());
             photoPages.forEach((p) => mergedPdf.addPage(p));
         }
         // Append disclaimer as the LAST page
         const disclaimerBytes = await loadDisclaimerBytes();
 
-        const disclaimerPdf = await PDFDocument.load(disclaimerBytes);
+        const disclaimerPdf = await PDFDocument.load(disclaimerBytes, { ignoreEncryption: true });
 
         const disclaimerPages = await mergedPdf.copyPages(
             disclaimerPdf,
@@ -651,13 +651,27 @@ if (safeValue === 0) {
                         ? getTyreCondition(depth)
                         : { condition: "", score: 0 };
 
+                    const spareUnavailable =
+                        id === "E" && tyre.available === false;
+                    const manufacturingDateVisible =
+                        tyre.manufacturingDateVisible !== false;
+
                     tyreData[id] = {
-                        week: String(tyre.week ?? ""),
-                        year: String(tyre.year ?? ""),
-                        depth,
-                        manufacturer: String(tyre.manufacturer ?? ""),
-                        condition: condition.condition,
-                        score: condition.score,
+                        week: spareUnavailable || !manufacturingDateVisible
+                            ? ""
+                            : String(tyre.week ?? ""),
+                        year: spareUnavailable || !manufacturingDateVisible
+                            ? ""
+                            : String(tyre.year ?? ""),
+                        depth: spareUnavailable ? "" : depth,
+                        manufacturer: spareUnavailable
+                            ? ""
+                            : String(tyre.manufacturer ?? ""),
+                        condition: spareUnavailable ? "" : condition.condition,
+                        score: spareUnavailable ? 0 : condition.score,
+                        available: id === "E" ? !spareUnavailable : true,
+                        manufacturingDateVisible:
+                            !spareUnavailable && manufacturingDateVisible,
                     };
                 });
             });
@@ -839,12 +853,16 @@ if (safeValue === 0) {
                         <option value="approved">Approved</option>
                     </select>
                 </div>
-                {reports
-                    .filter((r) =>
-                        filter === "pending"
-                            ? r.status === "Completed"
-                            : r.status === "Approved"
-                    )
+
+{reports
+    .filter((r) => {
+        const status = String(r.status ?? "").trim().toLowerCase();
+
+        return filter === "pending"
+            ? status === "completed"
+            : status === "approved";
+    })
+
 
                     .sort((a, b) => {
                         const toMillis = (value: any) => {
@@ -1320,7 +1338,11 @@ if (safeValue === 0) {
                                                             year: "",
                                                             depth: "",
                                                             manufacturer: "",
+                                                            available: true,
+                                                            manufacturingDateVisible: true,
                                                         };
+                                                    const spareUnavailable = id === "E" && tyre.available === false;
+                                                    const manufacturingDateVisible = tyre.manufacturingDateVisible !== false;
 
                                                     const tyreCondition = tyre.depth
                                                         ? getTyreCondition(tyre.depth)
@@ -1344,107 +1366,175 @@ if (safeValue === 0) {
                                                             {/* TYRE */}
                                                             {isTyre ? (
                                                                 <div className="flex flex-col gap-2 w-full lg:w-[320px] shrink-0">
-                                                                    <div className="grid grid-cols-2 gap-2">
+                                                                    {id === "E" && (
                                                                         <select
-                                                                            className="w-full p-2 bg-slate-100 rounded-xl text-xs text-center font-bold"
-                                                                            value={tyre.week || ""}
-                                                                            onChange={(e) =>
-                                                                                setEditingReport((prev: any) => ({
-                                                                                    ...prev,
-                                                                                    tyreData: {
-                                                                                        ...prev.tyreData,
-                                                                                        [id]: {
-                                                                                            ...prev.tyreData?.[id],
-                                                                                            week: e.target.value,
-                                                                                        },
-                                                                                    },
-                                                                                }))
-                                                                            }
-                                                                        >
-                                                                            <option value="">Week</option>
-                                                                            {Array.from({ length: 52 }, (_, i) =>
-                                                                                String(i + 1).padStart(2, "0")
-                                                                            ).map((week) => (
-                                                                                <option key={week} value={week}>
-                                                                                    {week}
-                                                                                </option>
-                                                                            ))}
-                                                                        </select>
-
-                                                                        <input
-                                                                            type="text"
-                                                                            inputMode="numeric"
-                                                                            maxLength={4}
-                                                                            placeholder="Year"
-                                                                            value={tyre.year || ""}
+                                                                            className="w-full p-2 bg-slate-100 rounded-xl text-xs font-bold"
+                                                                            value={spareUnavailable ? "no" : "yes"}
                                                                             onChange={(e) => {
-                                                                                const value = e.target.value.replace(/\D/g, "").slice(0, 4);
+                                                                                const available = e.target.value === "yes";
                                                                                 setEditingReport((prev: any) => ({
                                                                                     ...prev,
                                                                                     tyreData: {
                                                                                         ...prev.tyreData,
                                                                                         [id]: {
                                                                                             ...prev.tyreData?.[id],
-                                                                                            year: value,
+                                                                                            available,
+                                                                                            week: available ? (prev.tyreData?.[id]?.week || "") : "",
+                                                                                            year: available ? (prev.tyreData?.[id]?.year || "") : "",
+                                                                                            depth: available ? (prev.tyreData?.[id]?.depth || "") : "",
+                                                                                            manufacturer: available ? (prev.tyreData?.[id]?.manufacturer || "") : "",
                                                                                         },
                                                                                     },
                                                                                 }));
                                                                             }}
-                                                                            className="w-full p-2 bg-slate-100 rounded-xl text-xs text-center font-bold"
-                                                                        />
-                                                                    </div>
+                                                                        >
+                                                                            <option value="yes">Spare Tyre Available</option>
+                                                                            <option value="no">Not Available</option>
+                                                                        </select>
+                                                                    )}
 
-                                                                    <div className="grid grid-cols-2 gap-2">
-                                                                        <input
-                                                                            type="number"
-                                                                            inputMode="decimal"
-                                                                            step="0.1"
-                                                                            min="0"
-                                                                            placeholder="Depth mm"
-                                                                            value={tyre.depth || ""}
-                                                                            onChange={(e) =>
-                                                                                setEditingReport((prev: any) => ({
-                                                                                    ...prev,
-                                                                                    tyreData: {
-                                                                                        ...prev.tyreData,
-                                                                                        [id]: {
-                                                                                            ...prev.tyreData?.[id],
-                                                                                            depth: e.target.value,
+                                                                    {!spareUnavailable && (
+                                                                        <>
+                                                                            <select
+                                                                                className={`w-full p-2 rounded-xl text-xs font-bold ${
+                                                                                    manufacturingDateVisible
+                                                                                        ? "bg-slate-100"
+                                                                                        : "bg-amber-50 text-amber-700 border border-amber-200"
+                                                                                }`}
+                                                                                value={manufacturingDateVisible ? "yes" : "no"}
+                                                                                onChange={(e) => {
+                                                                                    const visible = e.target.value === "yes";
+                                                                                    setEditingReport((prev: any) => ({
+                                                                                        ...prev,
+                                                                                        tyreData: {
+                                                                                            ...prev.tyreData,
+                                                                                            [id]: {
+                                                                                                ...prev.tyreData?.[id],
+                                                                                                manufacturingDateVisible: visible,
+                                                                                                week: visible ? (prev.tyreData?.[id]?.week || "") : "",
+                                                                                                year: visible ? (prev.tyreData?.[id]?.year || "") : "",
+                                                                                            },
                                                                                         },
-                                                                                    },
-                                                                                }))
-                                                                            }
-                                                                            className="w-full p-2 bg-slate-100 rounded-xl text-xs text-center font-bold"
-                                                                        />
+                                                                                    }));
+                                                                                }}
+                                                                            >
+                                                                                <option value="yes">Manufacturing Date Visible</option>
+                                                                                <option value="no">Not Visible</option>
+                                                                            </select>
 
-                                                                        <input
-                                                                            type="text"
-                                                                            placeholder="Manufacturer"
-                                                                            value={tyre.manufacturer || ""}
-                                                                            onChange={(e) =>
-                                                                                setEditingReport((prev: any) => ({
-                                                                                    ...prev,
-                                                                                    tyreData: {
-                                                                                        ...prev.tyreData,
-                                                                                        [id]: {
-                                                                                            ...prev.tyreData?.[id],
-                                                                                            manufacturer: e.target.value,
-                                                                                        },
-                                                                                    },
-                                                                                }))
-                                                                            }
-                                                                            className="w-full p-2 bg-slate-100 rounded-xl text-xs font-bold"
-                                                                        />
-                                                                    </div>
+                                                                            {manufacturingDateVisible ? (
+                                                                                <div className="grid grid-cols-2 gap-2">
+                                                                                    <select
+                                                                                        className="w-full p-2 bg-slate-100 rounded-xl text-xs text-center font-bold"
+                                                                                        value={tyre.week || ""}
+                                                                                        onChange={(e) =>
+                                                                                            setEditingReport((prev: any) => ({
+                                                                                                ...prev,
+                                                                                                tyreData: {
+                                                                                                    ...prev.tyreData,
+                                                                                                    [id]: {
+                                                                                                        ...prev.tyreData?.[id],
+                                                                                                        week: e.target.value,
+                                                                                                    },
+                                                                                                },
+                                                                                            }))
+                                                                                        }
+                                                                                    >
+                                                                                        <option value="">Week</option>
+                                                                                        {Array.from({ length: 52 }, (_, i) =>
+                                                                                            String(i + 1).padStart(2, "0")
+                                                                                        ).map((week) => (
+                                                                                            <option key={week} value={week}>
+                                                                                                {week}
+                                                                                            </option>
+                                                                                        ))}
+                                                                                    </select>
+                                                                                    <input
+                                                                                        type="text"
+                                                                                        inputMode="numeric"
+                                                                                        maxLength={4}
+                                                                                        placeholder="Year"
+                                                                                        value={tyre.year || ""}
+                                                                                        onChange={(e) => {
+                                                                                            const value = e.target.value.replace(/\D/g, "").slice(0, 4);
+                                                                                            setEditingReport((prev: any) => ({
+                                                                                                ...prev,
+                                                                                                tyreData: {
+                                                                                                    ...prev.tyreData,
+                                                                                                    [id]: {
+                                                                                                        ...prev.tyreData?.[id],
+                                                                                                        year: value,
+                                                                                                    },
+                                                                                                },
+                                                                                            }));
+                                                                                        }}
+                                                                                        className="w-full p-2 bg-slate-100 rounded-xl text-xs text-center font-bold"
+                                                                                    />
+                                                                                </div>
+                                                                            ) : (
+                                                                                <div className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700 text-center">
+                                                                                    Manufacturing Week / Year: -
+                                                                                </div>
+                                                                            )}
 
-                                                                    {tyreCondition && (
-                                                                        <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100">
-                                                                            <span className="text-[10px] font-black text-slate-500">
-                                                                                {tyreCondition.condition}
-                                                                            </span>
-                                                                            <span className="text-[10px] font-black text-slate-700">
-                                                                                {tyreCondition.score}%
-                                                                            </span>
+                                                                            <div className="grid grid-cols-2 gap-2">
+                                                                                <input
+                                                                                    type="number"
+                                                                                    inputMode="decimal"
+                                                                                    step="0.1"
+                                                                                    min="0"
+                                                                                    placeholder="Depth mm"
+                                                                                    value={tyre.depth || ""}
+                                                                                    onChange={(e) =>
+                                                                                        setEditingReport((prev: any) => ({
+                                                                                            ...prev,
+                                                                                            tyreData: {
+                                                                                                ...prev.tyreData,
+                                                                                                [id]: {
+                                                                                                    ...prev.tyreData?.[id],
+                                                                                                    depth: e.target.value,
+                                                                                                },
+                                                                                            },
+                                                                                        }))
+                                                                                    }
+                                                                                    className="w-full p-2 bg-slate-100 rounded-xl text-xs text-center font-bold"
+                                                                                />
+                                                                                <input
+                                                                                    type="text"
+                                                                                    placeholder="Manufacturer"
+                                                                                    value={tyre.manufacturer || ""}
+                                                                                    onChange={(e) =>
+                                                                                        setEditingReport((prev: any) => ({
+                                                                                            ...prev,
+                                                                                            tyreData: {
+                                                                                                ...prev.tyreData,
+                                                                                                [id]: {
+                                                                                                    ...prev.tyreData?.[id],
+                                                                                                    manufacturer: e.target.value,
+                                                                                                },
+                                                                                            },
+                                                                                        }))
+                                                                                    }
+                                                                                    className="w-full p-2 bg-slate-100 rounded-xl text-xs font-bold"
+                                                                                />
+                                                                            </div>
+
+                                                                            {tyreCondition && (
+                                                                                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100">
+                                                                                    <span className="text-[10px] font-black text-slate-500">
+                                                                                        {tyreCondition.condition}
+                                                                                    </span>
+                                                                                    <span className="text-[10px] font-black text-slate-700">
+                                                                                        {tyreCondition.score}%
+                                                                                    </span>
+                                                                                </div>
+                                                                            )}
+                                                                        </>
+                                                                    )}
+
+                                                                    {spareUnavailable && (
+                                                                        <div className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-3 text-center text-xs font-bold text-slate-500">
+                                                                            All spare tyre details will be saved as -
                                                                         </div>
                                                                     )}
                                                                 </div>

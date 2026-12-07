@@ -12,19 +12,9 @@ import checklist from "@/lib/checklist";
 import { useRouter } from "next/navigation";
 import { useInspectorSession } from "@/lib/useInspectorSession";
 
-// Firebase
-import {
-    collection,
-    addDoc,
-    updateDoc,
-    doc,
-    getFirestore,
-} from "firebase/firestore";
-
-import app from "@/lib/firebase";
-
-// lib/firebase.ts exports the Firebase app as default, not a `db` named export.
-const db = getFirestore(app);
+// Inspection reports are submitted through the authenticated server API.
+// Do not use the Firebase client SDK for reports or bookings; Firestore rules deny
+// direct client access by design.
 
 
 // ============================================================
@@ -53,6 +43,8 @@ type ResultValue =
         manufacturer?: string;
         condition?: string;
         score?: number;
+        available?: boolean;
+        manufacturingDateVisible?: boolean;
     };
 
 
@@ -350,13 +342,14 @@ export default function InspectionForm() {
                         job.mobile || "",
 
                     brand:
-                        job.brand || "",
+                        job.brand || job.carBrand || "",
 
                     model:
-                        job.model || "",
+                        job.model || job.carModel || "",
 
                     inspector:
                         job.inspector ||
+                        job.inspectorName ||
                         job.assignedTo ||
                         profile?.name ||
                         "",
@@ -412,35 +405,47 @@ export default function InspectionForm() {
                     .toLocaleLowerCase()
                     .normalize("NFD")
                     .replace(/[\u0300-\u036f]/g, "")
-                    .replace(/[^a-z0-9]+/g, " ")
+                    .replace(/[^\p{L}\p{N}]+/gu, " ")
                     .trim();
 
             const searchTerms = normalizeSearchText(searchQuery)
                 .split(/\s+/)
                 .filter(Boolean);
 
-            if (searchTerms.length === 0) {
-                return checklist;
-            }
-
             return checklist
-                .map(section => ({
-                    ...section,
-                    items: section.items.filter(item => {
-                        const checkpointText =
-                            typeof item === "object" ? item.text : item;
-                        const searchableText = normalizeSearchText(
-                            `${String(section.section)} ${checkpointText}`
-                        );
+                .map(section => {
+                    // Keep each checkpoint's original index. Filtered positions
+                    // must never be used to generate checklist IDs.
+                    const indexedItems = section.items.map((item, originalIndex) => ({
+                        item,
+                        originalIndex,
+                    }));
 
-                        // Match every typed word independently, in any order.
-                        // Example: "Dickey crack" matches
-                        // "Dickey Sidewalls: Check for cracks & bends".
-                        return searchTerms.every(term =>
-                            searchableText.includes(term)
-                        );
-                    }),
-                }))
+                    const visibleItems = searchTerms.length
+                        ? indexedItems.filter(({ item }) => {
+                            const checkpointText =
+                                typeof item === "object" && item !== null
+                                    ? item.text
+                                    : String(item);
+
+                            const searchableText = normalizeSearchText(
+                                `${String(section.section)} ${checkpointText}`
+                            );
+
+                            // Every search term can match any substring of the
+                            // checkpoint text, in any order.
+                            return searchTerms.every(term =>
+                                searchableText.includes(term)
+                            );
+                        })
+                        : indexedItems;
+
+                    return {
+                        ...section,
+                        items: visibleItems.map(({ item }) => item),
+                        originalIndices: visibleItems.map(({ originalIndex }) => originalIndex),
+                    };
+                })
                 .filter(section => section.items.length > 0);
         }, [searchQuery]);
 
@@ -505,9 +510,8 @@ export default function InspectionForm() {
             };
         });
 
-        // Clear the search once a checkpoint has been marked,
-        // so the inspector can continue with the full checklist.
-        setSearchQuery("");
+        // Keep the current search query so the filtered checklist
+        // remains visible after marking a checkpoint.
     };
 
 
@@ -581,6 +585,50 @@ export default function InspectionForm() {
     // ========================================================
     // HEALTH SCORE
     // ========================================================
+
+    // ========================================================
+    // MARKED ISSUES SUMMARY
+    // ========================================================
+
+    const markedIssues = useMemo(() => {
+        return checklist.flatMap(section =>
+            section.items.flatMap((item, index) => {
+                const id =
+                    typeof item === "object" &&
+                    item !== null &&
+                    "label" in item &&
+                    typeof item.label === "string" &&
+                    item.label.trim()
+                        ? item.label
+                        : String(section.startNo + index);
+
+                const result = results[id];
+                const status =
+                    typeof result === "number"
+                        ? result
+                        : typeof result === "object" && result && "value" in result
+                            ? result.value ?? 1
+                            : 1;
+
+                if (status !== 0) return [];
+
+                const checkpointText =
+                    typeof item === "object" ? item.text : String(item);
+
+                const comment =
+                    typeof result === "object" && result && "comment" in result
+                        ? result.comment || ""
+                        : "";
+
+                return [{
+                    id,
+                    section: String(section.section),
+                    text: checkpointText,
+                    comment,
+                }];
+            })
+        );
+    }, [results]);
 
     const calculateScore = (
         arr: number[]
@@ -674,6 +722,69 @@ export default function InspectionForm() {
 
 
     // ========================================================
+    // TYRE MANUFACTURING DATE VISIBILITY
+    // ========================================================
+
+    const updateTyreVisibility = (
+        id: string,
+        visible: boolean
+    ) => {
+        setResults(prev => {
+            const existing = prev[id];
+            const current =
+                typeof existing === "object" &&
+                existing &&
+                "week" in existing
+                    ? existing
+                    : {};
+
+            return {
+                ...prev,
+                [id]: {
+                    ...current,
+                    manufacturingDateVisible: visible,
+                    // The date is not readable from this side of the tyre.
+                    // Clear it so an old value cannot accidentally be reported.
+                    week: visible ? (current.week || "") : "",
+                    year: visible ? (current.year || "") : "",
+                },
+            };
+        });
+    };
+
+
+    // ========================================================
+    // SPARE TYRE AVAILABILITY
+    // ========================================================
+
+    const updateSpareTyreAvailability = (
+        available: boolean
+    ) => {
+        setResults(prev => {
+            const existing = prev["E"];
+            const current =
+                typeof existing === "object" &&
+                existing &&
+                "week" in existing
+                    ? existing
+                    : {};
+
+            return {
+                ...prev,
+                E: {
+                    ...current,
+                    available,
+                    week: available ? (current.week || "") : "",
+                    year: available ? (current.year || "") : "",
+                    depth: available ? (current.depth || "") : "",
+                    manufacturer: available ? (current.manufacturer || "") : "",
+                },
+            };
+        });
+    };
+
+
+    // ========================================================
     // GET TYRE DATA FROM RESULT
     // ========================================================
 
@@ -697,6 +808,8 @@ export default function InspectionForm() {
                 year?: string;
                 depth?: string;
                 manufacturer?: string;
+                available?: boolean;
+                manufacturingDateVisible?: boolean;
             };
         }
 
@@ -706,6 +819,8 @@ export default function InspectionForm() {
             year: "",
             depth: "",
             manufacturer: "",
+            available: true,
+            manufacturingDateVisible: true,
         };
     };
 
@@ -788,6 +903,8 @@ export default function InspectionForm() {
                     manufacturer: string;
                     condition: string;
                     score: number;
+                    available: boolean;
+                    manufacturingDateVisible: boolean;
                 }
             > = {};
 
@@ -825,31 +942,41 @@ export default function InspectionForm() {
                             );
 
 
+                        const spareUnavailable =
+                            id === "E" && item.available === false;
+
+                        const manufacturingDateVisible =
+                            item.manufacturingDateVisible !== false;
+
                         tyreData[id] = {
+                            week: spareUnavailable || !manufacturingDateVisible
+                                ? ""
+                                : item.week || "",
 
-                            week:
-                                item.week ||
-                                "",
+                            year: spareUnavailable || !manufacturingDateVisible
+                                ? ""
+                                : item.year || "",
 
-                            year:
-                                item.year ||
-                                "",
+                            depth: spareUnavailable ? "" : depth,
 
-                            depth,
+                            manufacturer: spareUnavailable
+                                ? ""
+                                : item.manufacturer || "",
 
-                            manufacturer:
-                                item.manufacturer ||
-                                "",
-
-                            condition:
-                                depth
+                            condition: spareUnavailable
+                                ? ""
+                                : depth
                                     ? tyreCondition.condition
                                     : "",
 
-                            score:
-                                depth
-                                    ? tyreCondition.score
-                                    : 0,
+                            score: spareUnavailable || !depth
+                                ? 0
+                                : tyreCondition.score,
+
+                            available: id === "E" ? !spareUnavailable : true,
+
+                            manufacturingDateVisible:
+                                !spareUnavailable && manufacturingDateVisible,
                         };
 
 
@@ -1090,67 +1217,49 @@ export default function InspectionForm() {
 
             try {
 
-                const reportRef = await addDoc(
-                    collection(
-                        db,
-                        "reports"
-                    ),
-                    {
+                // Submit through the trusted server API. The server verifies
+                // the Firebase ID token, active inspector profile, and booking.inspectorId.
+                const authenticatedUser = user;
 
+                if (!authenticatedUser) {
+                    throw new Error("Your inspector session has expired. Please sign in again.");
+                }
+
+                if (!meta.bookingId.trim()) {
+                    throw new Error("Booking ID is missing. Please reopen the assigned booking.");
+                }
+
+                const token = await authenticatedUser.getIdToken();
+
+                const response = await fetch("/api/inspect/submit", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`,
+                    },
+                    cache: "no-store",
+                    body: JSON.stringify({
                         ...meta,
+                        bookingId: meta.bookingId.trim(),
                         vehicleTypes: selectedVehicleTypes,
-
-                        bookingId:
-                            meta.bookingId,
-
-                        // Numeric checklist
                         checklistResults,
-
-                        // Findings / remarks
                         checklistComments,
-
-                        // Tyres
                         tyreData,
-
-                        // Overall checklist score
                         healthScore,
-
-                        // Inspector comments
-                        inspectorComments:
-                            finalComments,
-
-                        createdAt:
-                            new Date(),
-
-                        status:
-                            "completed",
-
-                        approved:
-                            false,
-                    }
-                );
-                const reportId = reportRef.id;
-                await updateDoc(reportRef, {
-                    reportId,
+                        inspectorComments: finalComments,
+                    }),
                 });
-                // ====================================================
-                // UPDATE BOOKING
-                // ====================================================
 
-                await updateDoc(
+                const result = await response.json().catch(() => null);
 
-                    doc(
-                        db,
-                        "bookings",
-                        meta.bookingId
-                    ),
+                if (!response.ok || !result?.success || !result?.reportId) {
+                    throw new Error(
+                        result?.error ||
+                        `Inspection submission failed (HTTP ${response.status}).`
+                    );
+                }
 
-                    {
-                        status:
-                            "completed",
-                    }
-                );
-
+                const reportId = result.reportId;
 
                 // ====================================================
                 // SUCCESS RESULT
@@ -1201,22 +1310,21 @@ export default function InspectionForm() {
                 );
 
                 // Redirect only after Firebase has confirmed the submission.
-                router.push(
-                    `/inspector?submission=success&bookingId=${encodeURIComponent(
-                        String(meta.bookingId || "")
-                    )}`
-                );
+router.push(
+  `/inspector/dashboard?submission=success&bookingId=${encodeURIComponent(meta.bookingId)}`
+);
 
 
             } catch (err) {
 
-                console.error(
-                    err
-                );
+                console.error("Inspection submission failed:", err);
 
-                alert(
-                    "Submission failed."
-                );
+                const message =
+                    err instanceof Error
+                        ? err.message
+                        : "Inspection submission failed. Please try again.";
+
+                alert(message);
 
             } finally {
 
@@ -1939,9 +2047,7 @@ export default function InspectionForm() {
                     ) => (
 
                         <div
-                            key={
-                                sIdx
-                            }
+                            key={String(section.section)}
                             className="
                                 space-y-3
                             "
@@ -2005,7 +2111,7 @@ export default function InspectionForm() {
                                                 ? item.label
                                                 : String(
                                                     section.startNo +
-                                                    iIdx
+                                                    (section.originalIndices?.[iIdx] ?? iIdx)
                                                 );
 
 
@@ -2211,225 +2317,133 @@ export default function InspectionForm() {
                                                         "
                                                     >
 
-                                                        {/* ROW 1 */}
-
-                                                        <div
-                                                            className="
-                                                                flex
-                                                                gap-2
-                                                            "
-                                                        >
-
+                                                        {label === "E" && (
                                                             <select
-                                                                className="
-                                                                    w-1/2
-                                                                    p-2
-                                                                    bg-slate-100
-                                                                    rounded-xl
-                                                                    text-xs
-                                                                    text-center
-                                                                    font-bold
-                                                                "
-                                                                value={
-                                                                    tyre.week ||
-                                                                    ""
-                                                                }
+                                                                className="w-full p-2 bg-slate-100 rounded-xl text-xs font-bold"
+                                                                value={tyre.available === false ? "no" : "yes"}
                                                                 onChange={e =>
-                                                                    updateTyreField(
-                                                                        label,
-                                                                        "week",
-                                                                        e
-                                                                            .target
-                                                                            .value
+                                                                    updateSpareTyreAvailability(
+                                                                        e.target.value === "yes"
                                                                     )
                                                                 }
                                                             >
-
-                                                                <option value="">
-                                                                    Week
-                                                                </option>
-
-
-                                                                {weeks.map(
-                                                                    week => (
-
-                                                                        <option
-                                                                            key={
-                                                                                week
-                                                                            }
-                                                                            value={
-                                                                                week
-                                                                            }
-                                                                        >
-                                                                            {
-                                                                                week
-                                                                            }
-                                                                        </option>
-
-                                                                    )
-                                                                )}
-
+                                                                <option value="yes">Spare Tyre Available</option>
+                                                                <option value="no">Not Available</option>
                                                             </select>
-
-
-                                                            <input
-                                                                type="text"
-                                                                inputMode="numeric"
-                                                                maxLength={4}
-                                                                placeholder="Year"
-                                                                className="
-                                                                    w-1/2
-                                                                    p-2
-                                                                    bg-slate-100
-                                                                    rounded-xl
-                                                                    text-xs
-                                                                    text-center
-                                                                    font-bold
-                                                                "
-                                                                value={
-                                                                    tyre.year ||
-                                                                    ""
-                                                                }
-                                                                onChange={e => {
-
-                                                                    const value =
-                                                                        e.target.value.replace(
-                                                                            /\D/g,
-                                                                            ""
-                                                                        );
-
-
-                                                                    if (
-                                                                        value.length <=
-                                                                        4
-                                                                    ) {
-
-                                                                        updateTyreField(
-                                                                            label,
-                                                                            "year",
-                                                                            value
-                                                                        );
-                                                                    }
-                                                                }}
-                                                            />
-
-                                                        </div>
-
-
-                                                        {/* ROW 2 */}
-
-                                                        <div
-                                                            className="
-                                                                flex
-                                                                gap-2
-                                                            "
-                                                        >
-
-                                                            <input
-                                                                type="number"
-                                                                inputMode="decimal"
-                                                                step="0.1"
-                                                                min="0"
-                                                                placeholder="Depth mm"
-                                                                className="
-                                                                    w-1/2
-                                                                    p-2
-                                                                    bg-slate-100
-                                                                    rounded-xl
-                                                                    text-xs
-                                                                    text-center
-                                                                    font-bold
-                                                                "
-                                                                value={
-                                                                    tyre.depth ||
-                                                                    ""
-                                                                }
-                                                                onChange={e =>
-                                                                    updateTyreField(
-                                                                        label,
-                                                                        "depth",
-                                                                        e
-                                                                            .target
-                                                                            .value
-                                                                    )
-                                                                }
-                                                            />
-
-
-                                                            <input
-                                                                type="text"
-                                                                placeholder="Manufacturer"
-                                                                className="
-                                                                    w-1/2
-                                                                    p-2
-                                                                    bg-slate-100
-                                                                    rounded-xl
-                                                                    text-xs
-                                                                    font-bold
-                                                                "
-                                                                value={
-                                                                    tyre.manufacturer ||
-                                                                    ""
-                                                                }
-                                                                onChange={e =>
-                                                                    updateTyreField(
-                                                                        label,
-                                                                        "manufacturer",
-                                                                        e
-                                                                            .target
-                                                                            .value
-                                                                    )
-                                                                }
-                                                            />
-
-                                                        </div>
-
-
-                                                        {/* TYRE CONDITION */}
-
-                                                        {tyreCondition && (
-
-                                                            <div
-                                                                className="
-                                                                    flex
-                                                                    items-center
-                                                                    justify-between
-                                                                    px-3
-                                                                    py-2
-                                                                    rounded-xl
-                                                                    bg-slate-100
-                                                                "
-                                                            >
-
-                                                                <span
-                                                                    className="
-                                                                        text-[10px]
-                                                                        font-black
-                                                                        text-slate-500
-                                                                    "
-                                                                >
-                                                                    {
-                                                                        tyreCondition.condition
-                                                                    }
-                                                                </span>
-
-
-                                                                <span
-                                                                    className="
-                                                                        text-[10px]
-                                                                        font-black
-                                                                        text-slate-700
-                                                                    "
-                                                                >
-                                                                    {
-                                                                        tyreCondition.score
-                                                                    }%
-                                                                </span>
-
-                                                            </div>
-
                                                         )}
 
+                                                        {!(label === "E" && tyre.available === false) && (
+                                                            <>
+                                                                <select
+                                                                    className={`
+                                                                        w-full
+                                                                        p-2
+                                                                        rounded-xl
+                                                                        text-xs
+                                                                        font-bold
+                                                                        ${
+                                                                            tyre.manufacturingDateVisible === false
+                                                                                ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                                                                : "bg-slate-100 text-slate-700"
+                                                                        }
+                                                                    `}
+                                                                    value={
+                                                                        tyre.manufacturingDateVisible === false
+                                                                            ? "no"
+                                                                            : "yes"
+                                                                    }
+                                                                    onChange={e =>
+                                                                        updateTyreVisibility(
+                                                                            label,
+                                                                            e.target.value === "yes"
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <option value="yes">Manufacturing Date Visible</option>
+                                                                    <option value="no">Not Visible</option>
+                                                                </select>
+
+                                                                {tyre.manufacturingDateVisible === false ? (
+                                                                    <div className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700 text-center">
+                                                                        Manufacturing Week / Year: -
+                                                                    </div>
+                                                                ) : (
+                                                                    <div className="flex gap-2">
+                                                                        <select
+                                                                            className="w-1/2 p-2 bg-slate-100 rounded-xl text-xs text-center font-bold"
+                                                                            value={tyre.week || ""}
+                                                                            onChange={e =>
+                                                                                updateTyreField(label, "week", e.target.value)
+                                                                            }
+                                                                        >
+                                                                            <option value="">Week</option>
+                                                                            {weeks.map(week => (
+                                                                                <option key={week} value={week}>
+                                                                                    {week}
+                                                                                </option>
+                                                                            ))}
+                                                                        </select>
+
+                                                                        <input
+                                                                            type="text"
+                                                                            inputMode="numeric"
+                                                                            maxLength={4}
+                                                                            placeholder="Year"
+                                                                            className="w-1/2 p-2 bg-slate-100 rounded-xl text-xs text-center font-bold"
+                                                                            value={tyre.year || ""}
+                                                                            onChange={e => {
+                                                                                const value = e.target.value.replace(/\D/g, "");
+                                                                                if (value.length <= 4) {
+                                                                                    updateTyreField(label, "year", value);
+                                                                                }
+                                                                            }}
+                                                                        />
+                                                                    </div>
+                                                                )}
+
+                                                                <div className="flex gap-2">
+                                                                    <input
+                                                                        type="number"
+                                                                        inputMode="decimal"
+                                                                        step="0.1"
+                                                                        min="0"
+                                                                        placeholder="Depth mm"
+                                                                        className="w-1/2 p-2 bg-slate-100 rounded-xl text-xs text-center font-bold"
+                                                                        value={tyre.depth || ""}
+                                                                        onChange={e =>
+                                                                            updateTyreField(label, "depth", e.target.value)
+                                                                        }
+                                                                    />
+
+                                                                    <input
+                                                                        type="text"
+                                                                        placeholder="Manufacturer"
+                                                                        className="w-1/2 p-2 bg-slate-100 rounded-xl text-xs font-bold"
+                                                                        value={tyre.manufacturer || ""}
+                                                                        onChange={e =>
+                                                                            updateTyreField(label, "manufacturer", e.target.value)
+                                                                        }
+                                                                    />
+                                                                </div>
+
+                                                                {tyreCondition && (
+                                                                    <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100">
+                                                                        <span className="text-[10px] font-black text-slate-500">
+                                                                            {tyreCondition.condition}
+                                                                        </span>
+                                                                        <span className="text-[10px] font-black text-slate-700">
+                                                                            {tyreCondition.score}%
+                                                                        </span>
+                                                                    </div>
+                                                                )}
+                                                            </>
+                                                        )}
+
+                                                        {label === "E" && tyre.available === false && (
+                                                            <div className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-3 text-center text-xs font-bold text-slate-500">
+                                                                All spare tyre details will be recorded as -
+                                                            </div>
+                                                        )}
                                                     </div>
 
                                                 ) : (
@@ -2639,6 +2653,70 @@ export default function InspectionForm() {
                     )
                 )}
 
+
+                {/* ==================================================
+                    MARKED ISSUES SUMMARY
+                ================================================== */}
+
+                <section
+                    className="rounded-2xl border border-red-200 bg-white p-5 shadow-sm space-y-4"
+                    aria-labelledby="marked-issues-heading"
+                >
+                    <div className="flex items-center justify-between gap-3">
+                        <div>
+                            <h2
+                                id="marked-issues-heading"
+                                className="text-sm font-black uppercase tracking-wide text-red-700"
+                            >
+                                Marked Issues
+                            </h2>
+                            <p className="mt-1 text-xs text-slate-500">
+                                All checkpoints marked as Issue
+                            </p>
+                        </div>
+                        <span className="rounded-full bg-red-100 px-3 py-1 text-sm font-black text-red-700">
+                            {markedIssues.length}
+                        </span>
+                    </div>
+
+                    {markedIssues.length > 0 ? (
+                        <ol className="space-y-3">
+                            {markedIssues.map(issue => (
+                                <li
+                                    key={issue.id}
+                                    className="rounded-xl border border-red-100 bg-red-50/60 p-3"
+                                >
+                                    <div className="flex items-start gap-3">
+                                        <span className="shrink-0 rounded-lg bg-red-600 px-2 py-1 text-[10px] font-black text-white">
+                                            #{issue.id}
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-sm font-bold leading-relaxed text-slate-900">
+                                                {issue.text}
+                                            </p>
+                                            <p className="mt-1 text-[11px] font-semibold text-slate-500">
+                                                {issue.section}
+                                            </p>
+                                            {issue.comment.trim() ? (
+                                                <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-white p-3 text-sm leading-relaxed text-slate-700">
+                                                    {issue.comment}
+                                                </p>
+                                            ) : (
+                                                <p className="mt-2 text-xs font-semibold text-red-600">
+                                                    Remark not added
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                </li>
+                            ))}
+                        </ol>
+                    ) : (
+                        <p className="rounded-xl bg-slate-50 px-4 py-5 text-center text-sm text-slate-500">
+                            No issues marked yet.
+                        </p>
+                    )}
+                </section>
 
                 {/* ==================================================
                     SUBMIT

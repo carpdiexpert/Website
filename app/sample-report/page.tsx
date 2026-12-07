@@ -313,121 +313,71 @@ function conditionClass(condition: string) {
    PAGE
 ================================================================ */
 
-export default function CarPDIExpertSampleReportPage() {
+export default function SampleReportPage() {
     const totalPoints = inspectionSections.reduce(
         (total, section) => total + section.points,
         0
     );
 
     return (
-<main className="min-h-screen overflow-hidden bg-white text-slate-900">
-            {/* HERO — left-aligned copy with animated AI report scanning visual */}
-            <section className="relative overflow-hidden bg-[#0B1220] text-white">
-<div className="relative mx-auto grid max-w-[1440px] items-center gap-10 px-5 pt-6 pb-12 sm:gap-12 sm:px-8 sm:pt-8 sm:pb-16 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16 lg:px-12 lg:pt-10 lg:pb-20">
-                    {/* Left: hero content */}
-                    <div className="relative z-0 text-left">
+<main className="min-h-screen bg-white text-slate-900">
+    {/* Navbar remains white */}
+            {/* HERO */}
+            <section className="relative overflow-hidden bg-[#0B1220] px-5 py-16 text-white sm:px-8 sm:py-24">
 
-                        <p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-400">
-                            See What a Professional Vehicle Inspection Report Looks Like
-                        </p>
-                        <h1 className="mt-5 max-w-2xl text-4xl font-black leading-tight tracking-[-0.055em] sm:text-5xl lg:text-6xl">
-                            CarPDIExpert
-                            <span className="mt-2 block text-sky-400">Sample Report</span>
-                        </h1>
-                        <p className="mt-6 max-w-xl text-base leading-8 text-slate-300 sm:text-lg">
-                            A comprehensive vehicle inspection report combines a structured 400-point inspection, vehicle-health scoring, issue documentation, AI-powered analysis, tyre assessment and photographic evidence.
-                        </p>
-                        <div className="mt-8 flex flex-wrap justify-start gap-2.5 sm:gap-3">
-                            <span className="rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-slate-100 sm:text-sm">✓ 400-Point Inspection</span>
-                            <span className="rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-slate-100 sm:text-sm">✓ AI Summary</span>
-                            <span className="rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-slate-100 sm:text-sm">✓ Photo Evidence</span>
-                            <span className="rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-slate-100 sm:text-sm">✓ Tyre Analysis</span>
-                            <span className="rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-slate-100 sm:text-sm">✓ Overall Health Score</span>
-                        </div>
-                    </div>
+                <div className="relative z-10 mx-auto max-w-7xl text-center">
 
-                    {/* Right: animated AI report scanning illustration */}
-                    <div className="relative mx-auto w-full max-w-[600px]">
-                        <div aria-hidden="true" className="absolute -inset-5 rounded-[2.5rem] bg-sky-400/10 blur-2xl" />
-                        <div className="relative overflow-hidden rounded-[1.75rem] border border-sky-300/25 bg-[#101D31] p-4 shadow-[0_25px_90px_rgba(0,0,0,0.4)] sm:p-6">
-                            <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                                <div className="flex items-center gap-3">
-                                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-300/25 bg-sky-400/10 text-sky-300">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-6 w-6" aria-hidden="true"><path d="M7 3.5h7l4 4V21H7z" strokeLinejoin="round"/><path d="M14 3.5V8h4M10 12h5M10 15h5M10 18h3" strokeLinecap="round"/></svg>
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-bold text-white">AI Report Analyzer</p>
-                                        <p className="mt-0.5 text-xs text-slate-400">Reading inspection findings</p>
-                                    </div>
-                                </div>
-                                <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300"/>Analyzing</span>
-                            </div>
+                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-400">
+                        See What a Professional Vehicle Inspection Report Looks Like
+                    </p>
+                    <h1 className="mt-5 text-4xl font-black leading-tight tracking-[-0.055em] text-white sm:text-5xl lg:text-6xl">
 
-                            <div className="relative mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#0B1423] p-4 sm:p-5">
-                                <div className="mb-5 flex items-start justify-between gap-4">
-                                    <div>
-                                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-sky-300">Vehicle inspection report</p>
-                                        <p className="mt-2 text-lg font-black text-white sm:text-xl">Inspection Summary</p>
-                                        <p className="mt-1 text-xs text-slate-400">Sample vehicle · Report analysis</p>
-                                    </div>
-                                    <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-full border-4 border-emerald-400/70 bg-emerald-400/10 shadow-[0_0_25px_rgba(52,211,153,0.12)]">
-                                        <span className="text-lg font-black text-emerald-300">98%</span>
-                                        <span className="text-[8px] font-bold uppercase tracking-wider text-slate-300">Health</span>
-                                    </div>
-                                </div>
-                                <div className="space-y-3">
-                                    {[
-                                        ["Engine & mechanical", "99%", "w-[99%]"],
-                                        ["Transmission", "100%", "w-full"],
-                                        ["Exterior body", "96%", "w-[96%]"],
-                                    ].map(([label, score, width]) => (
-                                        <div key={label} className="rounded-xl border border-white/[0.07] bg-white/[0.035] p-3">
-                                            <div className="mb-2 flex items-center justify-between gap-3"><span className="text-xs font-medium text-slate-300">{label}</span><span className="text-xs font-bold text-sky-300">{score}</span></div>
-                                            <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-300 ${width}`} /></div>
-                                        </div>
-                                    ))}
-                                </div>
-                                {/* Horizontal blue scan line travels through the report */}
-                                <style>{`
-                                  @keyframes pdi-report-horizontal-scan {
-                                    0% { top: 0%; opacity: 0.25; }
-                                    8% { opacity: 1; }
-                                    92% { opacity: 1; }
-                                    100% { top: 100%; opacity: 0.25; }
-                                  }
-                                  @media (prefers-reduced-motion: reduce) {
-                                    .pdi-report-scan-line { animation: none !important; }
-                                  }
-                                `}</style>
-                                <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
-                                    <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-cyan-300/[0.08] to-transparent" />
-                                    <div className="pdi-report-scan-line absolute inset-x-3 h-px bg-sky-300 shadow-[0_0_8px_2px_rgba(56,189,248,0.55)]" style={{ animation: "pdi-report-horizontal-scan 2.8s linear infinite" }} />
-                                </div>
-                            </div>
+                        InspectMyCar
 
-                            <div className="mt-4 grid grid-cols-2 gap-3">
-                                <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3.5">
-                                    <div className="flex items-center gap-2 text-sky-300"><span className="text-base">✦</span><span className="text-[10px] font-bold uppercase tracking-wider">AI insights</span></div>
-                                    <p className="mt-2 text-xs leading-5 text-slate-300">Findings organized into clear recommendations.</p>
-                                </div>
-                                <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3.5">
-                                    <div className="flex items-center gap-2 text-emerald-300"><span className="text-base">✓</span><span className="text-[10px] font-bold uppercase tracking-wider">Report ready</span></div>
-                                    <p className="mt-2 text-xs leading-5 text-slate-300">Scores, issues and evidence in one view.</p>
-                                </div>
-                            </div>
-                            <p className="mt-4 text-center text-[10px] font-medium uppercase tracking-[0.18em] text-slate-500">Inspect · Analyze · Understand</p>
-                        </div>
-                    </div>
+                        <span className="mt-2 block bg-gradient-to-r from-sky-300 to-sky-400 bg-clip-text text-transparent">
+
+                            {" "}Sample Report
+
+                        </span>
+
+                    </h1>
+
+                    <p className="mx-auto mt-6 max-w-3xl text-base leading-8 text-slate-300 sm:text-lg">
+A comprehensive vehicle inspection report combines a structured 400-point inspection, vehicle-health scoring, issue documentation, AI-powered analysis, tyre assessment and photographic evidence.
+                    </p>
+
                 </div>
+<div className="mt-8 flex flex-wrap justify-center gap-2.5 sm:gap-4">
+    <span className="rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-slate-200 sm:px-4 sm:text-sm">
+        ✓ 400-Point Inspection
+    </span>
+
+    <span className="rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-slate-200 sm:px-4 sm:text-sm">
+        ✓ AI Summary
+    </span>
+
+    <span className="rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-slate-200 sm:px-4 sm:text-sm">
+        ✓ Photo Evidence
+    </span>
+
+    <span className="rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-slate-200 sm:px-4 sm:text-sm">
+        ✓ Tyre Analysis
+    </span>
+
+    <span className="rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-slate-200 sm:px-4 sm:text-sm">
+        ✓ Overall Health Score
+    </span>
+</div>
             </section>
+
 
             {/* =========================================================
                 REPORT SCREENSHOTS
             ========================================================= */}
 
-            <section className="bg-slate-50 py-16 sm:py-20">
+            <section className="bg-slate-50/80 py-16 sm:py-20">
 
-                <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+                <div className="mx-auto max-w-7xl px-5 sm:px-8">
 
                     <div className="max-w-3xl">
 
@@ -435,7 +385,7 @@ export default function CarPDIExpertSampleReportPage() {
                             Sample Report Pages
                         </span>
 
-                        <h2 className="mt-3 text-3xl font-black leading-tight tracking-[-0.045em] text-slate-900 sm:text-4xl">
+                        <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-900 md:text-4xl">
                             See the Actual Customer Report Format
                         </h2>
 
@@ -484,7 +434,7 @@ export default function CarPDIExpertSampleReportPage() {
                 PHOTO EVIDENCE
             ========================================================= */}
 
-            <section className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12">
+            <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
 
                 <SectionHeading
                     eyebrow="PHOTO EVIDENCE"
@@ -514,7 +464,7 @@ export default function CarPDIExpertSampleReportPage() {
 
                             <div className="p-6">
 
-                                <div className="text-xs font-bold uppercase tracking-wider text-blue-700">
+                                <div className="text-xs font-bold uppercase tracking-wider text-sky-600">
                                     {photo.category}
                                 </div>
 
@@ -535,9 +485,9 @@ export default function CarPDIExpertSampleReportPage() {
 
                 {/* MORE PHOTOS */}
 
-                <div className="mt-10 rounded-3xl border border-sky-100 bg-sky-50 p-8 text-center">
+                <div className="mt-10 rounded-3xl border border-sky-100 bg-gradient-to-br from-sky-50 to-slate-50 p-8 text-center">
 
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-2xl text-white">
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-600 text-2xl text-white">
                         📷
                     </div>
 
@@ -583,9 +533,9 @@ export default function CarPDIExpertSampleReportPage() {
                 INSPECTOR OBSERVATIONS
             ========================================================= */}
 
-            <section className="bg-slate-100 py-16">
+            <section className="bg-slate-50/80 py-16 sm:py-20">
 
-                <div className="mx-auto max-w-5xl px-6 lg:px-8">
+                <div className="mx-auto max-w-5xl px-5 sm:px-8">
 
                     <SectionHeading
                         eyebrow="INSPECTOR OBSERVATIONS"
@@ -595,7 +545,7 @@ export default function CarPDIExpertSampleReportPage() {
 
                     <div className="mt-8 rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
 
-                        <div className="border-l-4 border-blue-600 pl-6">
+                        <div className="border-l-4 border-sky-600 pl-6">
 
                             <p className="text-lg leading-8 text-slate-700">
                                 Vehicle inspected across major mechanical,
@@ -621,7 +571,7 @@ export default function CarPDIExpertSampleReportPage() {
                 REPORT FEATURES
             ========================================================= */}
 
-            <section className="mx-auto max-w-[1440px] px-5 pb-16 sm:px-8 lg:px-12">
+            <section className="mx-auto max-w-7xl px-5 pb-16 sm:px-8">
 
                 <SectionHeading
                     eyebrow="WHAT THE REPORT CONTAINS"
@@ -637,7 +587,7 @@ export default function CarPDIExpertSampleReportPage() {
                             className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
                         >
 
-                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-sm font-black text-blue-700">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-sm font-black text-sky-600">
                                 {feature.number}
                             </div>
 
@@ -659,9 +609,9 @@ export default function CarPDIExpertSampleReportPage() {
                 400 POINT INSPECTION
             ========================================================= */}
 
-            <section className="bg-white py-16">
+            <section className="bg-white py-16 sm:py-20">
 
-                <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+                <div className="mx-auto max-w-7xl px-5 sm:px-8">
 
                     <SectionHeading
                         eyebrow="400-POINT INSPECTION"
@@ -735,7 +685,7 @@ export default function CarPDIExpertSampleReportPage() {
 
                                     <div className="mt-5 border-t border-slate-100 pt-4">
 
-                                        <span className="text-xs font-bold uppercase tracking-wide text-blue-700">
+                                        <span className="text-xs font-bold uppercase tracking-wide text-sky-600">
                                             {scoreLabel(section.score)}
                                         </span>
 
@@ -747,7 +697,7 @@ export default function CarPDIExpertSampleReportPage() {
 
                     </div>
 
-                    <div className="mt-10 rounded-2xl border border-sky-100 bg-sky-50 p-6 text-center">
+                    <div className="mt-10 rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 to-slate-50 p-6 text-center">
 
                         <p className="text-sm font-medium text-sky-900">
                             The complete inspection contains hundreds of
@@ -764,8 +714,7 @@ export default function CarPDIExpertSampleReportPage() {
                 OVERALL VEHICLE HEALTH
             ========================================================= */}
 
-
-<section className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12">
+<section className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
   <SectionHeading
     eyebrow="OVERALL VEHICLE HEALTH"
     title="At-a-Glance Vehicle Condition"
@@ -826,14 +775,13 @@ export default function CarPDIExpertSampleReportPage() {
   </div>
 </section>
 
-
             {/* =========================================================
                 PDI ISSUES SUMMARY
             ========================================================= */}
 
-            <section className="bg-slate-100 py-16">
+            <section className="bg-slate-50/80 py-16 sm:py-20">
 
-                <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+                <div className="mx-auto max-w-7xl px-5 sm:px-8">
 
                     <SectionHeading
                         eyebrow="INSPECTION FINDINGS"
@@ -886,7 +834,7 @@ export default function CarPDIExpertSampleReportPage() {
                 AI SUMMARY & RECOMMENDATIONS
             ========================================================= */}
 
-            <section className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12">
+            <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
 
                 <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
 
@@ -898,7 +846,7 @@ export default function CarPDIExpertSampleReportPage() {
 
                             <div>
 
-                                <span className="text-xs font-black uppercase tracking-[0.2em] text-blue-700">
+                                <span className="text-xs font-bold uppercase tracking-[0.2em] text-blue-700">
                                     Intelligent Report Analysis
                                 </span>
 
@@ -910,7 +858,7 @@ export default function CarPDIExpertSampleReportPage() {
 
                             {/* Gemini Badge */}
 
-                            <div className="inline-flex w-fit items-center gap-2 rounded-full border-2 border-[#0B1220] bg-white px-4 py-2">
+                            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2">
 
                                 <span className="text-xs font-semibold text-slate-700">
                                     Powered by
@@ -924,7 +872,7 @@ export default function CarPDIExpertSampleReportPage() {
 
                         </div>
 
-                        <div className="mt-4 h-1.5 w-64 rounded-full bg-gradient-to-r from-amber-500 to-slate-200" />
+                        <div className="mt-4 h-1.5 w-64 rounded-full bg-gradient-to-r from-blue-600 via-sky-400 to-transparent" />
 
                         <p className="mt-5 max-w-3xl text-sm leading-6 text-slate-600">
                             The inspection findings are analysed and converted
@@ -939,7 +887,7 @@ export default function CarPDIExpertSampleReportPage() {
 
                     <div className="bg-slate-50 p-5 md:p-8">
 
-                        <div className="rounded-3xl border-2 border-slate-200 bg-white p-6 md:p-8">
+                        <div className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8">
 
                             <div className="space-y-0">
 
@@ -1083,11 +1031,11 @@ export default function CarPDIExpertSampleReportPage() {
 
                         {/* AI EXPLANATION */}
 
-                        <div className="mt-6 rounded-2xl border border-sky-100 bg-sky-50 p-5">
+                        <div className="mt-6 rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 to-slate-50 p-5">
 
                             <div className="flex gap-4">
 
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-lg text-white">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-lg text-white">
                                     ✦
                                 </div>
 
@@ -1121,7 +1069,7 @@ export default function CarPDIExpertSampleReportPage() {
                 TYRE CONDITION REPORT
             ========================================================= */}
 
-            <section className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12">
+            <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
 
                 <SectionHeading
                     eyebrow="TYRE CONDITION REPORT"
@@ -1211,7 +1159,7 @@ export default function CarPDIExpertSampleReportPage() {
                 REPORT PROCESS
             ========================================================= */}
 
-            <section className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12">
+            <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
 
                 <SectionHeading
                     eyebrow="HOW IT WORKS"
@@ -1248,7 +1196,7 @@ export default function CarPDIExpertSampleReportPage() {
                             className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
                         >
 
-                            <div className="text-3xl font-black text-blue-700">
+                            <div className="text-3xl font-black text-sky-600">
                                 {number}
                             </div>
 
@@ -1266,32 +1214,48 @@ export default function CarPDIExpertSampleReportPage() {
                 </div>
             </section>
 
-      {/* CTA */}
-      <section className="px-5 py-16 sm:px-8 sm:py-20">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-7 rounded-3xl border border-slate-200 bg-[#0B1220] px-6 py-10 text-white sm:px-10 sm:py-12 md:flex-row md:items-center">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-400">
-              Need a little guidance?
-            </p>
-            <h2 className="mt-3 text-2xl font-black sm:text-3xl">
-              Get Your Own Detailed Vehicle Inspection Report
-            </h2>
-            <p className="mt-3 max-w-2xl leading-7 text-slate-300">
+            {/* =========================================================
+                CTA
+            ========================================================= */}
+
+            <section className="bg-[#0B1220]">
+
+                <div className="mx-auto max-w-5xl px-5 py-16 text-center sm:px-8 sm:py-20">
+
+                    <span className="text-sm font-bold uppercase tracking-[0.2em] text-sky-300">
+                        Ready to Inspect?
+                    </span>
+
+                    <h2 className="mt-4 text-3xl font-black text-white md:text-5xl">
+                        Get Your Own Detailed Vehicle Inspection Report
+                    </h2>
+
+                    <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-slate-300">
                         Get a professional inspection with a structured
                         checklist, condition scoring, AI-powered summary,
                         issue documentation, tyre analysis and photographic
                         evidence.
-            </p>
-          </div>
+                    </p>
 
-          <Link
-            href="/pricing"
-            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 self-start rounded-full bg-sky-400 px-6 py-3 text-sm font-bold text-[#0B1220] transition hover:bg-sky-300 md:self-center"
-          >
-            Explore inspection pricing <span aria-hidden="true">↗</span>
-          </Link>
-        </div>
-      </section>
+                    <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+
+                        <Link
+                            href="/"
+                            className="inline-flex min-h-12 items-center justify-center rounded-full bg-sky-400 px-7 py-3 text-sm font-bold text-[#0B1220] transition hover:bg-sky-300"
+                        >
+                            Book an Inspection
+                        </Link>
+
+                        <Link
+                            href="/how-it-works"
+                            className="inline-flex min-h-12 items-center justify-center rounded-full border border-white/20 bg-white/[0.04] px-7 py-3 text-sm font-bold text-white transition hover:border-sky-400/60 hover:bg-sky-400/10"
+                        >
+                            How It Works
+                        </Link>
+
+                    </div>
+                </div>
+            </section>
 
         </main>
     );
@@ -1335,7 +1299,7 @@ function SectionHeading({
     return (
         <div className="max-w-3xl">
 
-            <span className="text-xs font-black uppercase tracking-[0.2em] text-blue-700">
+            <span className="text-xs font-bold uppercase tracking-[0.2em] text-blue-700">
                 {eyebrow}
             </span>
 
@@ -1361,7 +1325,7 @@ function HealthCard({
     return (
         <div className="flex flex-col items-center justify-center text-center">
 
-            <div className="max-w-[180px] text-sm font-bold uppercase tracking-wide text-amber-600">
+            <div className="max-w-[180px] text-sm font-bold uppercase tracking-wide text-blue-700">
                 {title}
             </div>
 
@@ -1424,7 +1388,7 @@ function ReportScreenshot({
     return (
         <div className="overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl">
 
-            <div className="bg-slate-100 p-2">
+            <div className="bg-slate-50 p-2">
 
                 <Image
                     src={src}

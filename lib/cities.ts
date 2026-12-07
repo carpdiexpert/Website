@@ -5,12 +5,12 @@ export const CITIES = {
     state: "Maharashtra",
 
     newCars: {
-      standardCars: 2499,
+      standardCars: 1999,
       luxuryCars: 3499, // Placeholder
-      evCars: 2899, // Placeholder
+      evCars: 2499, // Placeholder
     },
 
-    usedCar: 3199,
+    usedCar: 2799,
   },
 
   mumbai: {
@@ -30,24 +30,24 @@ export const CITIES = {
     state: "Maharashtra",
 
     newCars: {
-      standardCars: 2699,
-      luxuryCars: 3699, // Placeholder
-      evCars: 2999, // Placeholder
+      standardCars: 1999,
+      luxuryCars: 3499, // Placeholder
+      evCars: 2499, // Placeholder
     },
 
-    usedCar: 3299,
+    usedCar: 2799,
   },
   nashik: {
     name: "Nashik",
     state: "Maharashtra",
 
     newCars: {
-      standardCars: 2699,
-      luxuryCars: 3699, // Placeholder
-      evCars: 2999, // Placeholder
+      standardCars: 1999,
+      luxuryCars: 3499, // Placeholder
+      evCars: 2499, // Placeholder
     },
 
-    usedCar: 3299,
+    usedCar: 2799,
   },
 
   vadodara: {
@@ -55,12 +55,12 @@ export const CITIES = {
     state: "Gujarat",
 
     newCars: {
-      standardCars: 2799,
-      luxuryCars: 3799, // Placeholder
-      evCars: 3099, // Placeholder
+      standardCars: 1999,
+      luxuryCars: 3499, // Placeholder
+      evCars: 2499, // Placeholder
     },
 
-    usedCar: 3399,
+    usedCar: 2799,
   },
 
   ahmedabad: {
@@ -68,12 +68,12 @@ export const CITIES = {
     state: "Gujarat",
 
     newCars: {
-      standardCars: 2799,
-      luxuryCars: 3799, // Placeholder
-      evCars: 3099, // Placeholder
+      standardCars: 1999,
+      luxuryCars: 3499, // Placeholder
+      evCars: 2499, // Placeholder
     },
 
-    usedCar: 3399,
+    usedCar: 2799,
   },
 
 } as const;
