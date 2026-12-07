@@ -27,17 +27,26 @@ async function getActiveInspector(request: Request) {
 
 export async function GET(request: Request) {
   try {
-    const { uid } = await getActiveInspector(request);
-    const snapshot = await adminDb()
-      .collection("bookings")
-      .where("inspectorId", "==", uid)
-      .get();
+    const { uid, inspector } = await getActiveInspector(request);
+    const db = adminDb();
+    const [bookingsSnapshot, approvedReportsSnapshot] = await Promise.all([
+      db.collection("bookings")
+        .where("inspectorId", "==", uid)
+        .get(),
+      // Query approved reports, then filter by inspector in memory. This avoids
+      // requiring a composite Firestore index and supports both current report
+      // records (inspectorId) and older records (inspector name).
+      db.collection("reports")
+        .where("approved", "==", true)
+        .get(),
+    ]);
 
-    const bookings = snapshot.docs.map((doc) => {
+    const bookingDocs = bookingsSnapshot.docs;
+    const bookings = bookingDocs.map((doc) => {
       const data = doc.data();
       return {
         id: doc.id,
-        address: typeof data.address === "string" ? data.address : "",
+        address: typeof data.address === "string" ? data.address : typeof data.fullAddress === "string" ? data.fullAddress : "",
         location: typeof data.location === "string" ? data.location : "",
         city: typeof data.city === "string" ? data.city : "",
         date: typeof data.date === "string" ? data.date : "",
@@ -55,7 +64,38 @@ export async function GET(request: Request) {
       };
     });
 
-    return NextResponse.json({ ok: true, bookings }, {
+    const inspectorName = typeof inspector?.name === "string" ? inspector.name.trim() : "";
+    const bookingByMobileDate = new Map<string, string>();
+    for (const doc of bookingDocs) {
+      const data = doc.data();
+      const mobile = String(data.mobile ?? "").trim();
+      const date = String(data.date ?? "").trim();
+      if (mobile && date) bookingByMobileDate.set(`${mobile}_${date}`, doc.id);
+    }
+
+    const approvedBookingIds = Array.from(new Set(
+      approvedReportsSnapshot.docs.flatMap((reportDoc) => {
+        const report = reportDoc.data();
+        const reportInspectorId = String(report.inspectorId ?? report.inspectorUid ?? "").trim();
+        const reportInspectorName = String(report.inspector ?? report.inspectorName ?? "").trim();
+        const belongsToInspector = reportInspectorId === uid ||
+          (!!inspectorName && reportInspectorName.toLowerCase() === inspectorName.toLowerCase());
+        if (!belongsToInspector) return [];
+
+        const reportBookingId = String(report.bookingId ?? report.booking?.id ?? "").trim();
+        if (reportBookingId && bookingDocs.some((doc) => doc.id === reportBookingId)) {
+          return [reportBookingId];
+        }
+
+        // Compatibility for older reports that did not store bookingId.
+        const mobile = String(report.mobile ?? "").trim();
+        const date = String(report.date ?? "").trim();
+        const matchedId = mobile && date ? bookingByMobileDate.get(`${mobile}_${date}`) : undefined;
+        return matchedId ? [matchedId] : [];
+      }),
+    ));
+
+    return NextResponse.json({ ok: true, bookings, approvedBookingIds }, {
       headers: { "Cache-Control": "no-store, max-age=0" },
     });
   } catch (error) {
@@ -67,7 +107,6 @@ export async function GET(request: Request) {
     );
   }
 }
-
 
 // The only booking mutation allowed for an inspector is the status transition
 // after a completed report belonging to that inspector has been saved.
