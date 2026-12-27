@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   onAuthStateChanged,
   sendPasswordResetEmail,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   signOut,
   type User,
@@ -15,13 +16,17 @@ type LoginMode = "admin" | "inspector";
 
 const VERIFY_TIMEOUT_MS = 8_000;
 const SESSION_TIMEOUT_MS = 10_000;
+const MOBILE_LOGIN_TIMEOUT_MS = 15_000;
 
 async function fetchWithTimeout(
   url: string,
   token: string,
 ): Promise<Response> {
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), VERIFY_TIMEOUT_MS);
+  const timeout = window.setTimeout(
+    () => controller.abort(),
+    VERIFY_TIMEOUT_MS,
+  );
 
   try {
     return await fetch(url, {
@@ -44,10 +49,57 @@ async function verifyInspector(token: string) {
   return response.ok;
 }
 
+function looksLikeEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
+/**
+ * Inspector mobile login is verified server-side. The API resolves the
+ * inspector's Firebase Auth account, verifies the same password used by
+ * email login, and returns a Firebase custom token.
+ */
+async function signInInspectorWithMobile(mobile: string, password: string) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(
+    () => controller.abort(),
+    MOBILE_LOGIN_TIMEOUT_MS,
+  );
+
+  try {
+    const response = await fetch("/api/auth/inspector/mobile-login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mobile: mobile.trim(), password }),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok || !data?.customToken) {
+      throw new Error(
+        data?.error ||
+          "Invalid mobile number or password. Check your details and try again.",
+      );
+    }
+
+    return await signInWithCustomToken(auth, data.customToken);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error(
+        "Mobile login timed out. Check your internet connection and try again.",
+      );
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<LoginMode>("admin");
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -73,8 +125,13 @@ export default function LoginPage() {
             return;
           }
         } catch (verificationError) {
-          if (verificationError instanceof DOMException && verificationError.name === "AbortError") {
-            throw new Error("Admin verification timed out. Check that your computer's dev server and Firebase configuration are working, then try signing in again.");
+          if (
+            verificationError instanceof DOMException &&
+            verificationError.name === "AbortError"
+          ) {
+            throw new Error(
+              "Admin verification timed out. Check your connection and try again.",
+            );
           }
           throw verificationError;
         }
@@ -85,8 +142,13 @@ export default function LoginPage() {
             return;
           }
         } catch (verificationError) {
-          if (verificationError instanceof DOMException && verificationError.name === "AbortError") {
-            throw new Error("Inspector verification timed out. Check that your computer's dev server and Firebase configuration are working, then try signing in again.");
+          if (
+            verificationError instanceof DOMException &&
+            verificationError.name === "AbortError"
+          ) {
+            throw new Error(
+              "Inspector verification timed out. Check your connection and try again.",
+            );
           }
           throw verificationError;
         }
@@ -114,13 +176,11 @@ export default function LoginPage() {
     mountedRef.current = true;
     let resolved = false;
 
-    // Never leave the login screen stuck forever if mobile Safari/Chrome
-    // cannot complete Firebase's initial auth-state check.
     const fallback = window.setTimeout(() => {
       if (!resolved && mountedRef.current) {
         setChecking(false);
         setNotice(
-          "Session check took too long. You can try signing in below; if it keeps happening, check Firebase Auth and the development server connection.",
+          "Session check took too long. You can try signing in below; if it keeps happening, check Firebase Auth and the server connection.",
         );
       }
     }, SESSION_TIMEOUT_MS);
@@ -159,14 +219,46 @@ export default function LoginPage() {
     event.preventDefault();
     setError("");
     setNotice("");
+
+    const loginValue = identifier.trim();
+
+    if (!loginValue) {
+      setError(
+        mode === "admin"
+          ? "Enter your administrator email address."
+          : "Enter your email address or mobile number.",
+      );
+      return;
+    }
+
+    if (mode === "admin" && !looksLikeEmail(loginValue)) {
+      setError("Administrator login requires an email address.");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      const credential = await signInWithEmailAndPassword(
-        auth,
-        email.trim(),
-        password,
-      );
+      let credential;
+
+      if (mode === "admin") {
+        credential = await signInWithEmailAndPassword(
+          auth,
+          loginValue.toLowerCase(),
+          password,
+        );
+      } else if (looksLikeEmail(loginValue)) {
+        // Inspector can continue using the existing email/password login.
+        credential = await signInWithEmailAndPassword(
+          auth,
+          loginValue.toLowerCase(),
+          password,
+        );
+      } else {
+        // Inspector can alternatively use mobile number + the same password.
+        credential = await signInInspectorWithMobile(loginValue, password);
+      }
+
       const token = await credential.user.getIdToken(true);
 
       if (mode === "admin") {
@@ -174,8 +266,13 @@ export default function LoginPage() {
         try {
           allowed = await verifyAdmin(token);
         } catch (verificationError) {
-          if (verificationError instanceof DOMException && verificationError.name === "AbortError") {
-            throw new Error("Admin verification timed out. Make sure the dev server is reachable from your phone and try again.");
+          if (
+            verificationError instanceof DOMException &&
+            verificationError.name === "AbortError"
+          ) {
+            throw new Error(
+              "Admin verification timed out. Make sure the server is reachable and try again.",
+            );
           }
           throw verificationError;
         }
@@ -194,8 +291,13 @@ export default function LoginPage() {
         try {
           allowed = await verifyInspector(token);
         } catch (verificationError) {
-          if (verificationError instanceof DOMException && verificationError.name === "AbortError") {
-            throw new Error("Inspector verification timed out. Make sure the dev server is reachable from your phone and try again.");
+          if (
+            verificationError instanceof DOMException &&
+            verificationError.name === "AbortError"
+          ) {
+            throw new Error(
+              "Inspector verification timed out. Make sure the server is reachable and try again.",
+            );
           }
           throw verificationError;
         }
@@ -213,6 +315,7 @@ export default function LoginPage() {
 
       setPassword("");
     } catch (loginError) {
+      await signOut(auth).catch(() => undefined);
       setError(
         loginError instanceof Error
           ? loginError.message
@@ -227,16 +330,19 @@ export default function LoginPage() {
   async function resetPassword() {
     setError("");
     setNotice("");
-    const address = email.trim();
 
-    if (!address) {
-      setError("Enter your email address first, then choose Reset password.");
+    const address = identifier.trim();
+
+    if (!looksLikeEmail(address)) {
+      setError(
+        "Password reset requires the account email address. Enter your email, then choose Reset password.",
+      );
       return;
     }
 
     setResetting(true);
     try {
-      await sendPasswordResetEmail(auth, address);
+      await sendPasswordResetEmail(auth, address.toLowerCase());
       setNotice(
         "If an account exists for this email, Firebase has sent a password-reset message.",
       );
@@ -258,6 +364,8 @@ export default function LoginPage() {
       </main>
     );
   }
+
+  const isInspector = mode === "inspector";
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-100 p-5">
@@ -314,25 +422,30 @@ export default function LoginPage() {
 
         <div className="mt-5 rounded-xl border border-sky-100 bg-sky-50 p-3">
           <p className="text-sm font-bold text-slate-800">
-            {mode === "admin" ? "Administrator portal" : "Inspector portal"}
+            {isInspector ? "Inspector portal" : "Administrator portal"}
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-600">
-            {mode === "admin"
-              ? "Access bookings, schedules, inspectors, slots and reports."
-              : "Use the email and password created for you. Your inspector account must be active."}
+            {isInspector
+              ? "Sign in with your registered email address or mobile number and the same account password. Your inspector account must be active."
+              : "Access bookings, schedules, inspectors, slots and reports using your administrator email and password."}
           </p>
         </div>
 
         <label className="mt-5 block text-sm font-semibold text-slate-700">
-          Email
+          {isInspector ? "Email or mobile number" : "Email"}
           <input
-            type="email"
+            type="text"
+            inputMode={isInspector ? "email" : "email"}
             autoComplete="username"
             required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            value={identifier}
+            onChange={(event) => setIdentifier(event.target.value)}
             className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3 outline-none transition focus:border-sky-400 focus:ring-4 focus:ring-sky-100"
-            placeholder="you@example.com"
+            placeholder={
+              isInspector
+                ? "you@example.com or 9898888999"
+                : "you@example.com"
+            }
           />
         </label>
 
